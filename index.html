@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>TiltPay iPhone Test</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 32px 22px;
+      color: #222;
+      line-height: 1.5;
+    }
+    a {
+      color: #06c;
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 18px;
+    }
+    a:visited { color: #551a8b; }
+    #status { margin-top: 22px; }
+    #amount { font-size: 32px; font-weight: 700; margin-top: 12px; }
+    #result { margin-top: 12px; font-weight: 600; }
+    .notice { color: #555; font-size: 14px; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <h1>TiltPay Test</h1>
+  <p><a href="#" id="testTiltPay">Test TiltPay</a></p>
+  <p id="status" aria-live="polite">Tap “Test TiltPay” to begin the iPhone tilt test.</p>
+  <div id="amount" aria-live="polite">$0.00</div>
+  <p id="result" aria-live="polite"></p>
+  <p class="notice">Demo only: this page does not open Apple Pay, request Face ID, charge a card, or make a real payment. The $0.00 amount and success message are simulated.</p>
+
+  <script>
+    const testLink = document.getElementById("testTiltPay");
+    const statusText = document.getElementById("status");
+    const resultText = document.getElementById("result");
+    let baselineBeta = null;
+    let hasTriggered = false;
+    let listening = false;
+
+    function handleOrientation(event) {
+      if (typeof event.beta !== "number") {
+        statusText.textContent = "This device did not provide tilt sensor data.";
+        return;
+      }
+
+      if (baselineBeta === null) {
+        baselineBeta = event.beta;
+        statusText.textContent = "Ready. Gently tilt the top of your iPhone forward.";
+        return;
+      }
+
+      const tiltChange = event.beta - baselineBeta;
+
+      // Trigger after a noticeable forward/backward tilt from the starting position.
+      if (!hasTriggered && Math.abs(tiltChange) >= 18) {
+        hasTriggered = true;
+        document.getElementById("amount").textContent = "$0.00";
+        resultText.textContent = "Tilt detected — demo complete!";
+        statusText.textContent = "Tilt test finished.";
+        window.removeEventListener("deviceorientation", handleOrientation);
+        listening = false;
+      }
+    }
+
+    testLink.addEventListener("click", async function (event) {
+      event.preventDefault();
+      baselineBeta = null;
+      hasTriggered = false;
+      resultText.textContent = "";
+      statusText.textContent = "Starting tilt sensor…";
+
+      if (!("DeviceOrientationEvent" in window)) {
+        statusText.textContent = "Tilt sensors are not available in this browser.";
+        return;
+      }
+
+      try {
+        if (typeof DeviceOrientationEvent.requestPermission === "function") {
+          const permission = await DeviceOrientationEvent.requestPermission();
+          if (permission !== "granted") {
+            statusText.textContent = "Motion permission was not granted. Tap the link and allow access to try again.";
+            return;
+          }
+        }
+
+        if (listening) {
+          window.removeEventListener("deviceorientation", handleOrientation);
+        }
+        window.addEventListener("deviceorientation", handleOrientation);
+        listening = true;
+        statusText.textContent = "Sensor started. Hold your iPhone steady, then gently tilt it forward.";
+      } catch (error) {
+        statusText.textContent = "Could not start the motion sensor. Open this page in Safari over HTTPS and try again.";
+      }
+    });
+  </script>
+</body>
+</html>
